@@ -10,7 +10,6 @@ use std::ptr;
 
 type ClInt = i32;
 type ClUint = u32;
-type ClUlong = u64;
 type ClBitfield = u64;
 type ClDeviceType = ClBitfield;
 type ClPlatformId = *mut c_void;
@@ -119,6 +118,7 @@ type ReleaseCommandQueue = unsafe extern "system" fn(ClCommandQueue) -> ClInt;
 type ReleaseContext = unsafe extern "system" fn(ClContext) -> ClInt;
 
 const MATMUL_KERNEL: &str = r#"
+#pragma OPENCL EXTENSION cl_khr_fp64 : enable
 __kernel void skeai_matmul(
     __global const double* a,
     __global const double* b,
@@ -403,6 +403,11 @@ impl OpenClBackend {
         let inner_dim = to_cl_uint(left.cols(), "inner dimension")?;
         let cols = to_cl_uint(right.cols(), "column count")?;
 
+        if output_len == 0 {
+            return Tensor::zeros(left.rows(), right.cols())
+                .map_err(|e| format!("construct empty result tensor: {e}"));
+        }
+
         let a_bytes = left
             .as_slice()
             .len()
@@ -575,5 +580,3 @@ fn to_cl_uint(value: usize, label: &str) -> Result<ClUint, String> {
     ClUint::try_from(value).map_err(|_| format!("{label} exceeds OpenCL uint range"))
 }
 
-#[allow(dead_code)]
-fn _keep_cl_ulong_type_used(_: ClUlong) {}
