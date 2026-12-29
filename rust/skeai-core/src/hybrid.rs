@@ -110,12 +110,10 @@ impl HybridExecutor {
                 };
 
                 while let Ok((left, right, reply)) = gpu_receiver.recv() {
-                    let result = backend
-                        .matmul(&left, &right)
-                        .map(|tensor| MatmulOutput {
-                            tensor,
-                            device: ExecutionDevice::Gpu,
-                        });
+                    let result = backend.matmul(&left, &right).map(|tensor| MatmulOutput {
+                        tensor,
+                        device: ExecutionDevice::Gpu,
+                    });
                     let _ = reply.send(result);
                 }
             })
@@ -185,9 +183,7 @@ impl HybridExecutor {
                         "GPU queue is full; wait for a completion before submitting more work"
                             .to_string()
                     }
-                    mpsc::TrySendError::Disconnected(_) => {
-                        "GPU worker queue is closed".to_string()
-                    }
+                    mpsc::TrySendError::Disconnected(_) => "GPU worker queue is closed".to_string(),
                 })?;
         } else {
             self.cpu_sender
@@ -199,9 +195,7 @@ impl HybridExecutor {
                         "CPU queue is full; wait for a completion before submitting more work"
                             .to_string()
                     }
-                    mpsc::TrySendError::Disconnected(_) => {
-                        "CPU worker queue is closed".to_string()
-                    }
+                    mpsc::TrySendError::Disconnected(_) => "CPU worker queue is closed".to_string(),
                 })?;
         }
 
