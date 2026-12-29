@@ -31,7 +31,7 @@ class UploadedTrainingTests(unittest.TestCase):
                         )
                         self.assertEqual(
                             sys.argv,
-                            ["train_level2", "--epochs", "3", "--resume"],
+                            [\n                                "train_level2",\n                                "--epochs",\n                                "3",\n                                "--checkpoint",\n                                str(train_uploaded.train_level2.DEFAULT_CHECKPOINT.resolve()),\n                                "--resume",\n                            ],
                         )
                         train_main.assert_called_once_with()
 
