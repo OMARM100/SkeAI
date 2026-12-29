@@ -184,10 +184,10 @@ impl HybridExecutor {
                     mpsc::TrySendError::Full(_) => {
                         "GPU queue is full; wait for a completion before submitting more work"
                             .to_string()
-                    },
+                    }
                     mpsc::TrySendError::Disconnected(_) => {
                         "GPU worker queue is closed".to_string()
-                    },
+                    }
                 })?;
         } else {
             self.cpu_sender
@@ -198,10 +198,10 @@ impl HybridExecutor {
                     mpsc::TrySendError::Full(_) => {
                         "CPU queue is full; wait for a completion before submitting more work"
                             .to_string()
-                    },
+                    }
                     mpsc::TrySendError::Disconnected(_) => {
                         "CPU worker queue is closed".to_string()
-                    },
+                    }
                 })?;
         }
 
