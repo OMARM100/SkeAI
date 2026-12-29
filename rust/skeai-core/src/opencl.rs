@@ -403,7 +403,7 @@ impl OpenClBackend {
         let inner_dim = to_cl_uint(left.cols(), "inner dimension")?;
         let cols = to_cl_uint(right.cols(), "column count")?;
 
-        if output_len == 0 {
+        if output_len == 0 || left.cols() == 0 {
             return Tensor::zeros(left.rows(), right.cols())
                 .map_err(|e| format!("construct empty result tensor: {e}"));
         }
