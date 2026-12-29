@@ -44,7 +44,8 @@ matrix operations are submitted without waiting; small workloads are routed to
 CPU workers and larger workloads to a dedicated OpenCL worker. The GPU worker
 owns its OpenCL context and queue, avoiding concurrent mutation of a shared
 kernel. The initial routing threshold is configurable in estimated FLOPs and
-must be tuned with measurements for the target machine.
+must be tuned with measurements for the target machine. Worker queues are
+bounded to prevent unbounded tensor buffering under load.
 
 Run the hybrid overlap and correctness example:
 
