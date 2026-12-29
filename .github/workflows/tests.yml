@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main", "feat/cpp-training-core", "feat/opencl-gpu-backend", "fix/windows-cpp-build-and-validation"]
+    branches: ["main", "feat/cpp-training-core", "feat/opencl-gpu-backend", "fix/windows-cpp-build-and-validation", "feature/ui-upload-and-train"]
   pull_request:
     branches: ["main"]
 
