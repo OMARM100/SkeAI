@@ -12,6 +12,7 @@ models/*.pth
 models/*.safetensors
 
 # Local datasets
+data/uploads/
 data/local/
 data/cache/
 
