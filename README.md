@@ -137,6 +137,7 @@ Build and test the Rust bridge:
     python -m tools.build_rust
     cargo test --manifest-path rust/skeai-core/Cargo.toml
     python -m unittest tests.test_rust_engine -v
+    python -m tools.benchmark_rust --sizes 64 128 256 512 --repeats 5
 
 To run Level 2 through Python autograd with Rust matrix multiplication from
 MSYS2 UCRT64 / Git Bash:
