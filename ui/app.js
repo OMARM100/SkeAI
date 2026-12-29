@@ -14,6 +14,7 @@ const trainingLog = document.getElementById("training-log");
 
 let datasetUploaded = false;
 let trainingRunning = false;
+let refreshedAfterSuccess = false;
 
 function addMessage(role, text) {
   const wrapper = document.createElement("div");
@@ -73,7 +74,10 @@ function renderTrainingStatus(data) {
     trainingLog.textContent = data.output;
     trainingLog.scrollTop = trainingLog.scrollHeight;
   }
-  if (data.finished && data.success) loadStatus();
+  if (data.finished && data.success && !refreshedAfterSuccess) {
+    refreshedAfterSuccess = true;
+    loadStatus();
+  }
 }
 
 uploadButton.addEventListener("click", async () => {
@@ -104,6 +108,7 @@ uploadButton.addEventListener("click", async () => {
     trainButton.disabled = false;
     trainingLog.hidden = true;
     trainingLog.textContent = "";
+    refreshedAfterSuccess = false;
   } catch (error) {
     datasetInfo.textContent = "خطأ: " + error.message;
   } finally {
@@ -121,6 +126,7 @@ trainButton.addEventListener("click", async () => {
   }
 
   trainButton.disabled = true;
+  refreshedAfterSuccess = false;
   trainingState.textContent = "جارٍ بدء التدريب...";
   datasetInfo.textContent = "يتم تجهيز بيانات التدريب...";
   try {
