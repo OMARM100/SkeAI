@@ -14,15 +14,15 @@ fn square_matrix(n: usize, seed: usize) -> Result<Tensor, Box<dyn std::error::Er
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // 3 CPU workers leave one logical thread available on a 4-thread CPU.
     // The threshold is a starting benchmark value, not a universal optimum.
-    let executor = HybridExecutor::new(3, 1_000_000)?;
+    let executor = HybridExecutor::new(3, 20_000_000)?;
     println!("OpenCL device: {}", executor.gpu_device_name());
     println!(
         "GPU routing threshold: {} estimated FLOPs",
         executor.gpu_min_flops()
     );
 
-    let small_left = square_matrix(64, 1)?;
-    let small_right = square_matrix(64, 7)?;
+    let small_left = square_matrix(192, 1)?;
+    let small_right = square_matrix(192, 7)?;
     let large_left = square_matrix(256, 3)?;
     let large_right = square_matrix(256, 11)?;
 
@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .fold(0.0_f64, f64::max);
 
     println!(
-        "64x64  -> {:?}, max error {:.3e}",
+        "192x192 -> {:?}, max error {:.3e}",
         small.device, small_error
     );
     println!(
