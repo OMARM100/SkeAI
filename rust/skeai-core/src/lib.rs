@@ -7,6 +7,9 @@
 #[cfg(feature = "opencl")]
 pub mod opencl;
 
+#[cfg(feature = "opencl")]
+pub mod hybrid;
+
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
