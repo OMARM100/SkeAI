@@ -81,7 +81,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("hybrid result failed the CPU correctness check".into());
     }
     if overlap_time.is_zero() {
-        println!("No overlap observed in this run; repeat the benchmark before drawing conclusions.");
+        println!(
+            "No overlap observed in this run; repeat the benchmark before drawing conclusions."
+        );
     }
 
     Ok(())
