@@ -8,10 +8,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let initial_loss = model.mean_loss(&inputs, &targets)?;
     const EPOCHS: usize = 12_000;
     let start = Instant::now();
-    for _ in 0..EPOCHS {
-        for (input, target) in inputs.iter().zip(&targets) {
-            model.train_sample(input, target, 0.7)?;
-        }
+    for epoch in 0..EPOCHS {
+        model.train_epoch(&inputs, &targets, 0.7, 42 + epoch as u64)?;
     }
     let elapsed = start.elapsed();
     let final_loss = model.mean_loss(&inputs, &targets)?;
