@@ -1,6 +1,7 @@
-"""Python boundary for the SkeAI C++ numerical engine."""
+"""Python boundary for SkeAI's C++ and optional Rust numerical engines."""
 from __future__ import annotations
 
+import os
 from typing import Any, Sequence
 
 try:
@@ -69,54 +70,40 @@ def scalar_divide(storage: Any, scalar: float) -> Any:
 
 
 def matmul(left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
+    if inner != right_rows:
+        raise ValueError("Incompatible matrix shapes.")
+    selected = os.environ.get("SKEAI_MATMUL_BACKEND", "").strip().lower()
+    training_backend = os.environ.get("SKEAI_LEVEL2_BACKEND", "").strip().lower()
+    if selected == "rust" or training_backend == "rust-matmul":
+        from . import rust_engine
+
+        result = rust_engine.matmul(
+            storage_to_flat(left), storage_to_flat(right),
+            int(rows), int(inner), int(cols),
+        )
+        return storage_from_flat(result)
     return _require_cpp().matmul(
         left, right, int(rows), int(inner), int(right_rows), int(cols)
     )
 
 
-def matmul_baseline(
-    left: Any,
-    right: Any,
-    rows: int,
-    inner: int,
-    right_rows: int,
-    cols: int,
-) -> Any:
-    """Run the retained reference GEMM kernel (primarily for validation/benchmarks)."""
-    return _require_cpp().matmul_baseline(
-        left, right, int(rows), int(inner), int(right_rows), int(cols)
-    )
-
-def _matmul_tiled(
-    method_name: str,
-    left: Any,
-    right: Any,
-    rows: int,
-    inner: int,
-    right_rows: int,
-    cols: int,
-) -> Any:
-    """Run an explicit native tiled GEMM kernel for isolated benchmarks."""
-    return getattr(_require_cpp(), method_name)(
-        left, right, int(rows), int(inner), int(right_rows), int(cols)
-    )
+def matmul_baseline(left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
+    return _require_cpp().matmul_baseline(left, right, int(rows), int(inner), int(right_rows), int(cols))
 
 
-def matmul_tiled_16(
-    left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int
-) -> Any:
+def _matmul_tiled(method_name: str, left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
+    return getattr(_require_cpp(), method_name)(left, right, int(rows), int(inner), int(right_rows), int(cols))
+
+
+def matmul_tiled_16(left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
     return _matmul_tiled("matmul_tiled_16", left, right, rows, inner, right_rows, cols)
 
 
-def matmul_tiled_32(
-    left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int
-) -> Any:
+def matmul_tiled_32(left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
     return _matmul_tiled("matmul_tiled_32", left, right, rows, inner, right_rows, cols)
 
 
-def matmul_tiled_64(
-    left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int
-) -> Any:
+def matmul_tiled_64(left: Any, right: Any, rows: int, inner: int, right_rows: int, cols: int) -> Any:
     return _matmul_tiled("matmul_tiled_64", left, right, rows, inner, right_rows, cols)
 
 
@@ -124,98 +111,28 @@ def causal_softmax(storage: Any, rows: int, cols: int) -> Any:
     return _require_cpp().causal_softmax(storage, int(rows), int(cols))
 
 
-def softmax_backward(
-    probabilities: Any,
-    gradient: Any,
-    rows: int,
-    cols: int,
-) -> Any:
-    return _require_cpp().softmax_backward(
-        probabilities,
-        gradient,
-        int(rows),
-        int(cols),
-    )
-
+def softmax_backward(probabilities: Any, gradient: Any, rows: int, cols: int) -> Any:
+    return _require_cpp().softmax_backward(probabilities, gradient, int(rows), int(cols))
 
 
 def transpose(storage: Any, rows: int, cols: int) -> Any:
     return _require_cpp().transpose(storage, int(rows), int(cols))
 
 
-def dense_forward(
-    inputs: Any,
-    weights: Any,
-    bias: Any,
-    output: Any,
-    batch: int,
-    input_size: int,
-    output_size: int,
-) -> None:
-    _require_cpp().dense_forward(
-        inputs, weights, bias, output,
-        int(batch), int(input_size), int(output_size)
-    )
+def dense_forward(inputs: Any, weights: Any, bias: Any, output: Any, batch: int, input_size: int, output_size: int) -> None:
+    _require_cpp().dense_forward(inputs, weights, bias, output, int(batch), int(input_size), int(output_size))
 
 
-def dense_indexed_forward(
-    indices: Sequence[int],
-    weights: Any,
-    bias: Any,
-    output: Any,
-    batch: int,
-    input_size: int,
-    output_size: int,
-) -> None:
-    _require_cpp().dense_indexed_forward(
-        indices,
-        weights,
-        bias,
-        output,
-        int(batch),
-        int(input_size),
-        int(output_size),
-    )
+def dense_indexed_forward(indices: Sequence[int], weights: Any, bias: Any, output: Any, batch: int, input_size: int, output_size: int) -> None:
+    _require_cpp().dense_indexed_forward(indices, weights, bias, output, int(batch), int(input_size), int(output_size))
 
 
-def dense_indexed_backward(
-    indices: Sequence[int],
-    grad_output: Any,
-    grad_weights: Any,
-    grad_bias: Any,
-    batch: int,
-    input_size: int,
-    output_size: int,
-) -> None:
-    _require_cpp().dense_indexed_backward(
-        indices,
-        grad_output,
-        grad_weights,
-        grad_bias,
-        int(batch),
-        int(input_size),
-        int(output_size),
-    )
+def dense_indexed_backward(indices: Sequence[int], grad_output: Any, grad_weights: Any, grad_bias: Any, batch: int, input_size: int, output_size: int) -> None:
+    _require_cpp().dense_indexed_backward(indices, grad_output, grad_weights, grad_bias, int(batch), int(input_size), int(output_size))
 
 
-def dense_backward(
-    inputs: Any,
-    grad_output: Any,
-    weights: Any,
-    grad_weights: Any,
-    grad_bias: Any,
-    grad_input: Any,
-    compute_input_gradient: bool,
-    batch: int,
-    input_size: int,
-    output_size: int,
-) -> None:
-    _require_cpp().dense_backward(
-        inputs, grad_output, weights,
-        grad_weights, grad_bias, grad_input,
-        bool(compute_input_gradient),
-        int(batch), int(input_size), int(output_size),
-    )
+def dense_backward(inputs: Any, grad_output: Any, weights: Any, grad_weights: Any, grad_bias: Any, grad_input: Any, compute_input_gradient: bool, batch: int, input_size: int, output_size: int) -> None:
+    _require_cpp().dense_backward(inputs, grad_output, weights, grad_weights, grad_bias, grad_input, bool(compute_input_gradient), int(batch), int(input_size), int(output_size))
 
 
 def relu_forward(inputs: Any, output: Any) -> None:
@@ -242,149 +159,47 @@ def mse_backward(predictions: Any, targets: Any, gradient: Any) -> None:
     _require_cpp().mse_backward(predictions, targets, gradient)
 
 
-def cross_entropy_forward(
-    logits: Any,
-    targets: Sequence[int],
-    gradient: Any,
-    batch: int,
-    classes: int,
-) -> float:
-    return float(
-        _require_cpp().cross_entropy_forward(
-            logits, targets, gradient, int(batch), int(classes)
-        )
-    )
+def cross_entropy_forward(logits: Any, targets: Sequence[int], gradient: Any, batch: int, classes: int) -> float:
+    return float(_require_cpp().cross_entropy_forward(logits, targets, gradient, int(batch), int(classes)))
 
 
-def sgd_step(
-    parameter: Any,
-    gradient: Any,
-    learning_rate: float,
-    weight_decay: float = 0.0,
-) -> None:
-    _require_cpp().sgd_step(
-        parameter,
-        gradient,
-        float(learning_rate),
-        float(weight_decay),
-    )
+def sgd_step(parameter: Any, gradient: Any, learning_rate: float, weight_decay: float = 0.0) -> None:
+    _require_cpp().sgd_step(parameter, gradient, float(learning_rate), float(weight_decay))
 
 
-def transformer_train_batch(
-    parameters: Sequence[Any],
-    inputs: Sequence[Sequence[int]],
-    targets: Sequence[Sequence[int]],
-    vocabulary_size: int,
-    context_length: int,
-    d_model: int,
-    n_heads: int,
-    feed_forward_size: int,
-    n_layers: int,
-    learning_rate: float,
-    target_weights: Sequence[Sequence[float]] | None = None,
-) -> float:
+def transformer_train_batch(parameters: Sequence[Any], inputs: Sequence[Sequence[int]], targets: Sequence[Sequence[int]], vocabulary_size: int, context_length: int, d_model: int, n_heads: int, feed_forward_size: int, n_layers: int, learning_rate: float, target_weights: Sequence[Sequence[float]] | None = None) -> float:
     if len(inputs) != len(targets):
         raise ValueError("inputs and targets batch sizes must match.")
     if not inputs:
         raise ValueError("training batch cannot be empty.")
-
-    native_args: list[Any] = [
-        [parameter for parameter in parameters],
-        [list(sequence) for sequence in inputs],
-        [list(sequence) for sequence in targets],
-        int(vocabulary_size),
-        int(context_length),
-        int(d_model),
-        int(n_heads),
-        int(feed_forward_size),
-        int(n_layers),
-        float(learning_rate),
-    ]
+    native_args: list[Any] = [[parameter for parameter in parameters], [list(sequence) for sequence in inputs], [list(sequence) for sequence in targets], int(vocabulary_size), int(context_length), int(d_model), int(n_heads), int(feed_forward_size), int(n_layers), float(learning_rate)]
     if target_weights is not None:
-        native_args.append(
-            [list(sequence) for sequence in target_weights]
-        )
-
-    return float(
-        _require_cpp().transformer_train_batch(*native_args)
-    )
+        native_args.append([list(sequence) for sequence in target_weights])
+    return float(_require_cpp().transformer_train_batch(*native_args))
 
 
-def transformer_train_step(
-    parameters: Sequence[Any],
-    token_ids: Sequence[int],
-    target_ids: Sequence[int],
-    vocabulary_size: int,
-    context_length: int,
-    d_model: int,
-    n_heads: int,
-    feed_forward_size: int,
-    n_layers: int,
-    learning_rate: float,
-    target_weights: Sequence[float] | None = None,
-) -> float:
-    native_parameters = list(parameters)
+def transformer_train_step(parameters: Sequence[Any], token_ids: Sequence[int], target_ids: Sequence[int], vocabulary_size: int, context_length: int, d_model: int, n_heads: int, feed_forward_size: int, n_layers: int, learning_rate: float, target_weights: Sequence[float] | None = None) -> float:
     native_tokens = list(token_ids)
     native_targets = list(target_ids)
-
     if len(native_tokens) != len(native_targets):
         raise ValueError("token_ids and target_ids must have the same length.")
     if not native_tokens:
         raise ValueError("token_ids cannot be empty.")
-
-    native_args: list[Any] = [
-        native_parameters,
-        native_tokens,
-        native_targets,
-        int(vocabulary_size),
-        int(context_length),
-        int(d_model),
-        int(n_heads),
-        int(feed_forward_size),
-        int(n_layers),
-        len(native_tokens),
-        float(learning_rate),
-    ]
+    native_args: list[Any] = [list(parameters), native_tokens, native_targets, int(vocabulary_size), int(context_length), int(d_model), int(n_heads), int(feed_forward_size), int(n_layers), len(native_tokens), float(learning_rate)]
     if target_weights is not None:
         native_args.append(list(target_weights))
-
-    return float(
-        _require_cpp().transformer_train_step(*native_args)
-    )
+    return float(_require_cpp().transformer_train_step(*native_args))
 
 
 __all__ = [
-    "BACKEND_NAME",
-    "NATIVE_AVAILABLE",
-    "NATIVE_IMPORT_ERROR",
-    "SCALAR_TYPE",
-    "add",
-    "subtract",
-    "multiply",
-    "scalar_add",
-    "scalar_subtract",
-    "scalar_reverse_subtract",
-    "scalar_multiply",
-    "scalar_divide",
-    "matmul",
-    "causal_softmax",
-    "softmax_backward",
-    "transpose",
-    "dense_forward",
-    "dense_indexed_forward",
-    "dense_indexed_backward",
-    "dense_backward",
-    "relu_forward",
-    "relu_backward",
-    "tanh_forward",
-    "tanh_backward",
-    "mse_forward",
-    "mse_backward",
-    "cross_entropy_forward",
-    "sgd_step",
-    "transformer_train_step",
-    "transformer_train_batch",
-    "storage_from_flat",
-    "storage_zeros",
-    "storage_to_flat",
+    "BACKEND_NAME", "NATIVE_AVAILABLE", "NATIVE_IMPORT_ERROR", "SCALAR_TYPE",
+    "add", "subtract", "multiply", "scalar_add", "scalar_subtract",
+    "scalar_reverse_subtract", "scalar_multiply", "scalar_divide",
+    "matmul", "matmul_baseline", "matmul_tiled_16", "matmul_tiled_32",
+    "matmul_tiled_64", "causal_softmax", "softmax_backward", "transpose",
+    "dense_forward", "dense_indexed_forward", "dense_indexed_backward",
+    "dense_backward", "relu_forward", "relu_backward", "tanh_forward",
+    "tanh_backward", "mse_forward", "mse_backward", "cross_entropy_forward",
+    "sgd_step", "transformer_train_step", "transformer_train_batch",
+    "storage_from_flat", "storage_zeros", "storage_to_flat",
 ]
