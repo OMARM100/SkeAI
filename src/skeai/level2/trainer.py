@@ -9,6 +9,7 @@ from typing import Sequence
 from .. import engine
 from ..loss import CrossEntropyLoss
 from ..optimizer import SGD
+from ..tensor import Tensor
 from .transformer import TinyTransformerLM
 
 
@@ -148,8 +149,11 @@ class Level2Trainer:
                 [float(weight) for weight in target_weights],
             )
 
-        logits = self.model.forward(list(inputs)).to_list()
+        logits_tensor = self.model.forward(list(inputs))
+        logits = logits_tensor.to_list()
         weights = [float(weight) for weight in target_weights]
+        if any(not math.isfinite(weight) or weight < 0.0 for weight in weights):
+            raise ValueError("target_weights must be finite and non-negative.")
         total_weight = sum(weights)
         if total_weight <= 0.0:
             raise ValueError(
@@ -157,7 +161,10 @@ class Level2Trainer:
             )
 
         total_loss = 0.0
+        gradient_rows: list[list[float]] = []
         for row, target in enumerate(targets):
+            if target < 0 or target >= self.model.vocab_size:
+                raise ValueError("Target token ID out of range.")
             row_logits = logits[row]
             maximum = max(row_logits)
             exponentials = [
@@ -165,11 +172,17 @@ class Level2Trainer:
                 for value in row_logits
             ]
             denominator = sum(exponentials)
-            probability = max(
-                exponentials[target] / denominator,
-                1e-12,
-            )
-            total_loss -= weights[row] * math.log(probability)
+            probabilities = [value / denominator for value in exponentials]
+            total_loss -= weights[row] * math.log(max(probabilities[target], 1e-12))
+            row_gradient = [
+                (probability - (1.0 if class_id == target else 0.0))
+                * weights[row] / total_weight
+                for class_id, probability in enumerate(probabilities)
+            ]
+            gradient_rows.append(row_gradient)
+
+        gradients = self.model.backward(Tensor(gradient_rows))
+        self.optimizer.step(self.model.parameters(), gradients)
         return total_loss / total_weight
 
     def evaluate(
