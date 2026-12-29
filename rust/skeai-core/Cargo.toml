@@ -1,0 +1,16 @@
+[package]
+name = "skeai-core"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+description = "Native numerical core for SkeAI"
+license = "MIT"
+
+[lib]
+name = "skeai_core"
+path = "src/lib.rs"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
