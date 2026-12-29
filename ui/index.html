@@ -12,16 +12,50 @@
       <div><h1>SkeAI</h1><p id="status">جاري تحميل النموذج...</p></div>
       <span class="status-dot" aria-hidden="true"></span>
     </header>
-    <section id="messages" class="messages" aria-live="polite">
-      <div class="message assistant">
-        <div class="label">SkeAI</div>
-        <div class="bubble">أهلًا! اكتب رسالة وسأجرب الإجابة باستخدام النموذج الحالي.</div>
-      </div>
+
+    <nav class="main-nav" aria-label="التنقل الرئيسي">
+      <button class="nav-button active" data-view="chat-view" type="button">المحادثة</button>
+      <button class="nav-button" data-view="datasets-view" type="button">بيانات التدريب</button>
+    </nav>
+
+    <section id="chat-view" class="view active">
+      <section id="messages" class="messages" aria-live="polite">
+        <div class="message assistant">
+          <div class="label">SkeAI</div>
+          <div class="bubble">أهلًا! اكتب رسالة وسأجرب الإجابة باستخدام النموذج الحالي.</div>
+        </div>
+      </section>
+      <form id="chat-form" class="composer">
+        <textarea id="message" rows="2" placeholder="اكتب رسالتك..." autocomplete="off"></textarea>
+        <button id="send" type="submit">إرسال</button>
+      </form>
     </section>
-    <form id="chat-form" class="composer">
-      <textarea id="message" rows="2" placeholder="اكتب رسالتك..." autocomplete="off"></textarea>
-      <button id="send" type="submit">إرسال</button>
-    </form>
+
+    <section id="datasets-view" class="view">
+      <div class="section-heading">
+        <div><h2>مكتبة بيانات التدريب</h2><p>ارفع ملفاتك واجمعها في مكان واحد لاستخدامها في تجهيز مجموعات التدريب.</p></div>
+        <span id="dataset-count" class="count-pill">0 ملف</span>
+      </div>
+
+      <form id="upload-form" class="upload-panel">
+        <input id="dataset-files" type="file" multiple hidden>
+        <label id="drop-zone" class="drop-zone" for="dataset-files">
+          <span class="upload-icon">↑</span>
+          <strong>اسحب الملفات هنا أو اضغط للاختيار</strong>
+          <span>يمكنك اختيار أكثر من ملف في المرة الواحدة</span>
+          <small>نصوص · جداول · JSON · PDF · مستندات · صور · صوت · فيديو · ملفات أخرى</small>
+        </label>
+        <div id="selected-files" class="selected-files">لم يتم اختيار ملفات</div>
+        <div class="upload-actions">
+          <span>حد الملف الواحد 128 MB · حد الطلب 512 MB</span>
+          <button id="upload-button" type="submit" disabled>رفع الملفات</button>
+        </div>
+        <div id="upload-progress" class="upload-progress" role="status"></div>
+      </form>
+
+      <div class="library-heading"><h3>الملفات المضافة</h3><button id="refresh-datasets" class="subtle-button" type="button">تحديث</button></div>
+      <div id="dataset-list" class="dataset-list"><div class="empty-state">جاري تحميل الملفات...</div></div>
+    </section>
   </main>
   <script src="/app.js"></script>
 </body>
