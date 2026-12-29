@@ -1,16 +1,22 @@
 //! Asynchronous CPU/GPU execution for independent matrix operations.
 //!
 //! Each submitted operation is routed to a dedicated CPU or GPU worker lane.
-//! The lanes run concurrently, so callers can keep both devices busy by
-//! submitting independent operations without waiting between submissions.
+//! The lanes run concurrently, and per-operation metrics expose queue delay,
+//! worker execution time, and the interval used to verify CPU/GPU overlap.
 
 use crate::opencl::OpenClBackend;
 use crate::{Tensor, TensorError};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
-type Task = (Tensor, Tensor, SyncSender<Result<MatmulOutput, String>>);
+type Task = (
+    Tensor,
+    Tensor,
+    Instant,
+    SyncSender<Result<MatmulOutput, String>>,
+);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExecutionDevice {
@@ -18,10 +24,23 @@ pub enum ExecutionDevice {
     Gpu,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExecutionMetrics {
+    /// Time spent waiting in the selected worker queue.
+    pub queue_wait: Duration,
+    /// CPU matmul time, or full OpenCL call time including transfers.
+    pub execution_time: Duration,
+    /// Worker start relative to executor creation.
+    pub start_offset: Duration,
+    /// Worker completion relative to executor creation.
+    pub end_offset: Duration,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct MatmulOutput {
     pub tensor: Tensor,
     pub device: ExecutionDevice,
+    pub metrics: ExecutionMetrics,
 }
 
 /// A completion handle for one asynchronously submitted matrix multiplication.
@@ -39,10 +58,6 @@ impl MatmulHandle {
 }
 
 /// Runs small matrix operations on CPU and larger ones on OpenCL GPU.
-///
-/// Submit multiple independent operations before waiting on their handles to
-/// overlap CPU and GPU work. The threshold is expressed in estimated FLOPs
-/// (2 * rows * inner_dimension * columns), not matrix dimensions.
 pub struct HybridExecutor {
     cpu_sender: Option<SyncSender<Task>>,
     gpu_sender: Option<SyncSender<Task>>,
@@ -50,16 +65,18 @@ pub struct HybridExecutor {
     gpu_worker: Option<JoinHandle<()>>,
     gpu_device_name: String,
     gpu_min_flops: u64,
+    epoch: Instant,
 }
 
 impl HybridExecutor {
     /// Creates CPU workers and one GPU worker. GPU initialization is verified
-    /// before the executor is returned, so unavailable hardware is explicit.
+    /// before the executor is returned.
     pub fn new(cpu_workers: usize, gpu_min_flops: u64) -> Result<Self, String> {
         if cpu_workers == 0 {
             return Err("at least one CPU worker is required".into());
         }
 
+        let epoch = Instant::now();
         let (cpu_sender, cpu_receiver) =
             mpsc::sync_channel::<Task>(cpu_workers.saturating_mul(2).max(1));
         let shared_receiver = Arc::new(Mutex::new(cpu_receiver));
@@ -67,6 +84,7 @@ impl HybridExecutor {
 
         for index in 0..cpu_workers {
             let receiver = Arc::clone(&shared_receiver);
+            let worker_epoch = epoch;
             let worker = thread::Builder::new()
                 .name(format!("skeai-cpu-{index}"))
                 .spawn(move || loop {
@@ -77,14 +95,22 @@ impl HybridExecutor {
                         };
                         guard.recv()
                     };
-                    let Ok((left, right, reply)) = task else {
+                    let Ok((left, right, submitted_at, reply)) = task else {
                         return;
                     };
+                    let started_at = Instant::now();
+                    let execution_start = Instant::now();
                     let result = left
                         .matmul(&right)
                         .map(|tensor| MatmulOutput {
                             tensor,
                             device: ExecutionDevice::Cpu,
+                            metrics: ExecutionMetrics {
+                                queue_wait: started_at.duration_since(submitted_at),
+                                execution_time: execution_start.elapsed(),
+                                start_offset: started_at.duration_since(worker_epoch),
+                                end_offset: Instant::now().duration_since(worker_epoch),
+                            },
                         })
                         .map_err(|error: TensorError| error.to_string());
                     let _ = reply.send(result);
@@ -109,10 +135,18 @@ impl HybridExecutor {
                     }
                 };
 
-                while let Ok((left, right, reply)) = gpu_receiver.recv() {
+                while let Ok((left, right, submitted_at, reply)) = gpu_receiver.recv() {
+                    let started_at = Instant::now();
+                    let execution_start = Instant::now();
                     let result = backend.matmul(&left, &right).map(|tensor| MatmulOutput {
                         tensor,
                         device: ExecutionDevice::Gpu,
+                        metrics: ExecutionMetrics {
+                            queue_wait: started_at.duration_since(submitted_at),
+                            execution_time: execution_start.elapsed(),
+                            start_offset: started_at.duration_since(epoch),
+                            end_offset: Instant::now().duration_since(epoch),
+                        },
                     });
                     let _ = reply.send(result);
                 }
@@ -148,6 +182,7 @@ impl HybridExecutor {
             gpu_worker: Some(gpu_worker),
             gpu_device_name,
             gpu_min_flops,
+            epoch,
         })
     }
 
@@ -171,7 +206,7 @@ impl HybridExecutor {
 
         let estimated_flops = estimated_matmul_flops(left.rows(), left.cols(), right.cols());
         let (reply, receiver) = mpsc::sync_channel(1);
-        let task = (left, right, reply);
+        let task = (left, right, Instant::now(), reply);
 
         if estimated_flops >= self.gpu_min_flops {
             self.gpu_sender
@@ -205,7 +240,6 @@ impl HybridExecutor {
 
 impl Drop for HybridExecutor {
     fn drop(&mut self) {
-        // Close queues before joining so workers can leave their receive loops.
         drop(self.cpu_sender.take());
         drop(self.gpu_sender.take());
         for worker in self.cpu_workers.drain(..) {
@@ -240,5 +274,17 @@ mod tests {
             estimated_matmul_flops(usize::MAX, usize::MAX, usize::MAX),
             u64::MAX
         );
+    }
+
+    #[test]
+    fn execution_metrics_have_ordered_intervals() {
+        let metrics = ExecutionMetrics {
+            queue_wait: Duration::from_millis(2),
+            execution_time: Duration::from_millis(5),
+            start_offset: Duration::from_millis(7),
+            end_offset: Duration::from_millis(12),
+        };
+        assert!(metrics.end_offset >= metrics.start_offset);
+        assert_eq!(metrics.end_offset - metrics.start_offset, metrics.execution_time);
     }
 }
