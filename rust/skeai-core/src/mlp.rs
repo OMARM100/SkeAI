@@ -106,6 +106,52 @@ impl Mlp {
         Ok(loss)
     }
 
+    /// Trains one epoch, shuffling sample order deterministically from the supplied seed.
+    /// Returns the mean loss measured before each sample update.
+    pub fn train_epoch(
+        &mut self,
+        inputs: &[Vec<f64>],
+        targets: &[Vec<f64>],
+        learning_rate: f64,
+        shuffle_seed: u64,
+    ) -> Result<f64, MlpError> {
+        if inputs.is_empty() || inputs.len() != targets.len() {
+            return Err(MlpError::DatasetLengthMismatch);
+        }
+        if !learning_rate.is_finite() || learning_rate <= 0.0 {
+            return Err(MlpError::InvalidLearningRate);
+        }
+        for (input, target) in inputs.iter().zip(targets) {
+            self.validate_input(input)?;
+            if target.len() != self.output_size {
+                return Err(MlpError::TargetLength {
+                    expected: self.output_size,
+                    actual: target.len(),
+                });
+            }
+        }
+
+        let mut indices: Vec<usize> = (0..inputs.len()).collect();
+        let mut state = if shuffle_seed == 0 {
+            0x9e37_79b9_7f4a_7c15
+        } else {
+            shuffle_seed
+        };
+        for index in (1..indices.len()).rev() {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let swap_index = (state as usize) % (index + 1);
+            indices.swap(index, swap_index);
+        }
+
+        let mut total_loss = 0.0;
+        for index in indices {
+            total_loss += self.train_sample(&inputs[index], &targets[index], learning_rate)?;
+        }
+        Ok(total_loss / inputs.len() as f64)
+    }
+
     pub fn mean_loss(&self, inputs: &[Vec<f64>], targets: &[Vec<f64>]) -> Result<f64, MlpError> {
         if inputs.is_empty() || inputs.len() != targets.len() {
             return Err(MlpError::DatasetLengthMismatch);
@@ -161,10 +207,10 @@ mod tests {
         let targets = vec![vec![0.0], vec![1.0], vec![1.0], vec![0.0]];
         let mut model = Mlp::new(2, 8, 1, 42).unwrap();
         let initial = model.mean_loss(&inputs, &targets).unwrap();
-        for _ in 0..12_000 {
-            for (input, target) in inputs.iter().zip(&targets) {
-                model.train_sample(input, target, 0.7).unwrap();
-            }
+        for epoch in 0..12_000 {
+            model
+                .train_epoch(&inputs, &targets, 0.7, 42 + epoch as u64)
+                .unwrap();
         }
         let final_loss = model.mean_loss(&inputs, &targets).unwrap();
         assert!(final_loss < initial * 0.2, "loss {initial} -> {final_loss}");
