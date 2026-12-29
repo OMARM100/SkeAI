@@ -1,4 +1,5 @@
 __pycache__/
+/rust/skeai-core/target/
 *.py[cod]
 *.so
 .venv/
