@@ -116,7 +116,7 @@ class SkeAILevel2Service:
             raise ValueError("حجم الملف يتجاوز الحد المسموح وهو 5 MB.")
         if len(content.strip()) < 256:
             raise ValueError("الملف قصير جدًا. أضف 256 حرفًا على الأقل.")
-        if "\\x00" in content:
+        if "\x00" in content:
             raise ValueError("الملف يحتوي على بيانات غير نصية.")
 
         with self.training_state_lock:
