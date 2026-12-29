@@ -37,6 +37,26 @@ transfers, so they represent the full call cost rather than kernel time alone.
 A GPU speedup is not guaranteed; use the measured results to decide which
 backend is appropriate for each workload.
 
+## Asynchronous hybrid CPU/GPU execution
+
+The `hybrid` module provides separate CPU and GPU worker lanes. Independent
+matrix operations are submitted without waiting; small workloads are routed to
+CPU workers and larger workloads to a dedicated OpenCL worker. The GPU worker
+owns its OpenCL context and queue, avoiding concurrent mutation of a shared
+kernel. The initial routing threshold is configurable in estimated FLOPs and
+must be tuned with measurements for the target machine.
+
+Run the hybrid overlap and correctness example:
+
+    cargo run --release --manifest-path rust/skeai-core/Cargo.toml --features opencl --example hybrid_benchmark
+
+The example submits a small CPU operation and a larger GPU operation before
+waiting for either result. This demonstrates overlapping independent work; it
+is not yet a full training engine, gradient scheduler, shared device-memory
+manager, or proof of simultaneous kernel execution at hardware level. Each
+GPU operation still allocates and transfers its own buffers. Those are later
+optimization stages.
+
 Python remains responsible for the existing UI, training orchestration,
 datasets, checkpoints, and developer tools. No existing C++ or Python files
 are removed or replaced by this Rust milestone.
