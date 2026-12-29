@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main", "feat/cpp-training-core"]
+    branches: ["main", "feat/cpp-training-core", "feat/opencl-gpu-backend", "fix/windows-cpp-build-and-validation"]
   pull_request:
     branches: ["main"]
 
@@ -23,7 +23,6 @@ jobs:
         with:
           python-version: "3.11"
 
-      # Validation run for cpp training core
       - name: Build C++ engine
         run: python -m tools.build_cpp
 
@@ -40,3 +39,27 @@ jobs:
 
       - name: Run Level 2 training regression
         run: python -m training.train_level2 --epochs 1 --context 32 --dialogue-repeat 2 --response-focus-repeat 2
+
+  tests-windows-ucrt64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-gcc
+
+      - name: Build C++ engine and run Python tests
+        shell: msys2 {0}
+        run: |
+          python --version
+          python -m tools.build_cpp
+          python -c "from src.skeai import engine; assert engine.NATIVE_AVAILABLE, engine.NATIVE_IMPORT_ERROR; print('Native backend:', engine.BACKEND_NAME)"
+          python -m unittest discover -s tests -v
