@@ -1,23 +1,42 @@
 # SkeAI Rust Core
 
-This directory contains the new native numerical core, written in Rust.
+This directory contains the native numerical core, written in Rust.
 
-## Current milestone
+## CPU core
 
-The initial crate is intentionally small and dependency-free. It provides:
+The default build is dependency-free and provides:
 
 - Safe contiguous f64 tensor storage.
 - Shape and storage-length validation.
-- A reference matrix multiplication implementation.
+- A reference CPU matrix multiplication implementation.
 - Rust unit tests for correctness and invalid dimensions.
 
-Python remains responsible for the existing UI, training orchestration, datasets, checkpoints, and developer tools. The Python-to-Rust extension boundary will be introduced in a later milestone after the native core passes its standalone correctness tests.
+Run the CPU tests:
 
-## Run tests
-
-From the repository root:
-
+    cargo fmt --manifest-path rust/skeai-core/Cargo.toml -- --check
     cargo test --manifest-path rust/skeai-core/Cargo.toml
-    cargo test --manifest-path rust/skeai-core/Cargo.toml --release
+    cargo test --release --manifest-path rust/skeai-core/Cargo.toml
 
-No existing C++ or Python files are removed or replaced in this milestone.
+## Optional OpenCL GPU backend
+
+The `opencl` feature adds a dynamically loaded OpenCL backend. It does not
+require an OpenCL SDK or link-time OpenCL import library. On Windows, the
+system OpenCL ICD loader and a working vendor driver must be installed.
+
+The backend selects the first available OpenCL GPU, compiles an f64 matrix
+multiplication kernel, and includes host/device transfers in each operation.
+The existing CPU implementation remains available and unchanged.
+
+Build and run the comparison benchmark:
+
+    cargo run --release --manifest-path rust/skeai-core/Cargo.toml --features opencl --example opencl_benchmark
+
+The benchmark checks CPU/GPU numerical agreement and reports median timings
+from five runs after a warm-up. GPU timings include buffer allocation and data
+transfers, so they represent the full call cost rather than kernel time alone.
+A GPU speedup is not guaranteed; use the measured results to decide which
+backend is appropriate for each workload.
+
+Python remains responsible for the existing UI, training orchestration,
+datasets, checkpoints, and developer tools. No existing C++ or Python files
+are removed or replaced by this Rust milestone.
