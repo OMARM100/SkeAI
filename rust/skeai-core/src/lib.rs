@@ -4,6 +4,9 @@
 //! reference matrix multiplication implementation. Python integration and
 //! optimized kernels will be added only after correctness is established.
 
+#[cfg(feature = "opencl")]
+pub mod opencl;
+
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
