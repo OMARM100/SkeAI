@@ -46,15 +46,23 @@ def main() -> None:
             for row in range(size)
         ])
 
-        cpp_ms, cpp_result = timed(
-            lambda: engine.matmul(left._storage, right._storage, size, size, size, size).to_list(),
+        # C++ Storage.to_list() already returns a flat row-major list.
+        cpp_ms, cpp_flat = timed(
+            lambda: engine.matmul(
+                left._storage, right._storage, size, size, size, size
+            ).to_list(),
             args.repeats,
         )
         rust_ms, rust_result = timed(
             lambda: rust_matmul(left.flatten(), right.flatten(), size, size, size),
             args.repeats,
         )
-        cpp_flat = [value for row in cpp_result for value in row]
+        if len(cpp_flat) != len(rust_result):
+            raise RuntimeError(
+                "Backend output size mismatch: "
+                f"C++ returned {len(cpp_flat)} values, "
+                f"Rust returned {len(rust_result)} values."
+            )
         max_error = max(
             (abs(a - b) for a, b in zip(cpp_flat, rust_result)),
             default=0.0,
