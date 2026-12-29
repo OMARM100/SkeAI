@@ -16,7 +16,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The threshold is a starting benchmark value, not a universal optimum.
     let executor = HybridExecutor::new(3, 1_000_000)?;
     println!("OpenCL device: {}", executor.gpu_device_name());
-    println!("GPU routing threshold: {} estimated FLOPs", executor.gpu_min_flops());
+    println!(
+        "GPU routing threshold: {} estimated FLOPs",
+        executor.gpu_min_flops()
+    );
 
     let small_left = square_matrix(64, 1)?;
     let small_right = square_matrix(64, 7)?;
@@ -57,7 +60,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "256x256 -> {:?}, max error {:.3e}",
         large.device, large_error
     );
-    println!("Both jobs submitted before waiting; wall time: {:.3} ms", elapsed.as_secs_f64() * 1000.0);
+    println!(
+        "Both jobs submitted before waiting; wall time: {:.3} ms",
+        elapsed.as_secs_f64() * 1000.0
+    );
 
     if small.device != ExecutionDevice::Cpu || large.device != ExecutionDevice::Gpu {
         return Err("hybrid routing did not select the expected devices".into());
