@@ -120,22 +120,26 @@ def main() -> None:
         "-O3",
         "-shared",
         f"-I{include_dir}",
-        f"-L{python_libdir}",
     ]
 
     if not is_windows:
-        command.extend(["-fPIC", f"-Wl,-rpath,{python_libdir}"])
-
-    if python_library.lower().endswith(".lib"):
-        command.append(python_library)
-    else:
-        command.append(f"-l{python_library}")
+        command.append("-fPIC")
 
     command.extend(
         shlex.split(sysconfig.get_config_var("CXXFLAGS") or "")
     )
     command.extend(shlex.split(os.environ.get("CXXFLAGS", "")))
-    command.extend([str(source), "-o", str(output)])
+    command.extend([str(source), "-o", str(output), f"-L{python_libdir}"])
+
+    if not is_windows:
+        command.append(f"-Wl,-rpath,{python_libdir}")
+
+    # Keep the import library after the source/object inputs for linkers that
+    # resolve libraries from left to right.
+    if python_library.lower().endswith(".lib"):
+        command.append(python_library)
+    else:
+        command.append(f"-l{python_library}")
 
     print("Building SkeAI C++ engine:", flush=True)
     print(shlex.join(command), flush=True)
