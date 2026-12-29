@@ -44,8 +44,8 @@ impl MatmulHandle {
 /// overlap CPU and GPU work. The threshold is expressed in estimated FLOPs
 /// (2 * rows * inner_dimension * columns), not matrix dimensions.
 pub struct HybridExecutor {
-    cpu_sender: Option<Sender<Task>>,
-    gpu_sender: Option<Sender<Task>>,
+    cpu_sender: Option<SyncSender<Task>>,
+    gpu_sender: Option<SyncSender<Task>>,
     cpu_workers: Vec<JoinHandle<()>>,
     gpu_worker: Option<JoinHandle<()>>,
     gpu_device_name: String,
@@ -60,7 +60,8 @@ impl HybridExecutor {
             return Err("at least one CPU worker is required".into());
         }
 
-        let (cpu_sender, cpu_receiver) = mpsc::channel::<Task>();
+        let (cpu_sender, cpu_receiver) =
+            mpsc::sync_channel::<Task>(cpu_workers.saturating_mul(2).max(1));
         let shared_receiver = Arc::new(Mutex::new(cpu_receiver));
         let mut cpu_threads = Vec::with_capacity(cpu_workers);
 
@@ -92,7 +93,7 @@ impl HybridExecutor {
             cpu_threads.push(worker);
         }
 
-        let (gpu_sender, gpu_receiver) = mpsc::channel::<Task>();
+        let (gpu_sender, gpu_receiver) = mpsc::sync_channel::<Task>(2);
         let (startup_sender, startup_receiver) = mpsc::sync_channel(1);
         let gpu_worker = thread::Builder::new()
             .name("skeai-opencl-gpu".into())
@@ -178,14 +179,20 @@ impl HybridExecutor {
             self.gpu_sender
                 .as_ref()
                 .ok_or_else(|| "GPU worker is unavailable".to_string())?
-                .send(task)
-                .map_err(|_| "GPU worker queue is closed".to_string())?;
+                .try_send(task)
+                .map_err(|error| match error {
+                    mpsc::TrySendError::Full(_) => "GPU queue is full; wait for a completion before submitting more work".to_string(),
+                    mpsc::TrySendError::Disconnected(_) => "GPU worker queue is closed".to_string(),
+                })?;
         } else {
             self.cpu_sender
                 .as_ref()
                 .ok_or_else(|| "CPU worker queue is closed".to_string())?
-                .send(task)
-                .map_err(|_| "CPU worker queue is closed".to_string())?;
+                .try_send(task)
+                .map_err(|error| match error {
+                    mpsc::TrySendError::Full(_) => "CPU queue is full; wait for a completion before submitting more work".to_string(),
+                    mpsc::TrySendError::Disconnected(_) => "CPU worker queue is closed".to_string(),
+                })?;
         }
 
         Ok(MatmulHandle { receiver })
