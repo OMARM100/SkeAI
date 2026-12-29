@@ -9,6 +9,7 @@ license = "MIT"
 [lib]
 name = "skeai_core"
 path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
 
 [features]
 default = []
