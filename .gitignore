@@ -14,6 +14,7 @@ models/*.safetensors
 # Local datasets
 data/local/
 data/cache/
+data/training_uploads/
 
 # IDE / OS
 .vscode/
