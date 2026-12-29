@@ -168,6 +168,8 @@ class SkeAILevel2Service:
             str(UPLOADED_CORPUS),
             "--epochs",
             str(epochs),
+            "--checkpoint",
+            str(self.checkpoint),
         ]
         try:
             result = subprocess.run(
