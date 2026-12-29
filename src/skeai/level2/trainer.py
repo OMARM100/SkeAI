@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 from typing import Sequence
 
 from .. import engine
@@ -34,8 +35,10 @@ class Level2Trainer:
         if not inputs:
             raise ValueError("training sequence cannot be empty.")
 
+        use_python_path = os.environ.get("SKEAI_LEVEL2_BACKEND", "").strip().lower() == "rust-matmul"
         if (
-            engine.NATIVE_AVAILABLE
+            not use_python_path
+            and engine.NATIVE_AVAILABLE
             and isinstance(self.optimizer, SGD)
             and getattr(self.optimizer, "weight_decay", 0.0) == 0.0
         ):
@@ -71,8 +74,10 @@ class Level2Trainer:
             raise ValueError("target_weights batch size must match inputs.")
         if not inputs:
             raise ValueError("training batch cannot be empty.")
+        use_python_path = os.environ.get("SKEAI_LEVEL2_BACKEND", "").strip().lower() == "rust-matmul"
         if (
-            engine.NATIVE_AVAILABLE
+            not use_python_path
+            and engine.NATIVE_AVAILABLE
             and isinstance(self.optimizer, SGD)
             and getattr(self.optimizer, "weight_decay", 0.0) == 0.0
         ):
@@ -121,8 +126,10 @@ class Level2Trainer:
         if not inputs:
             raise ValueError("training sequence cannot be empty.")
 
+        use_python_path = os.environ.get("SKEAI_LEVEL2_BACKEND", "").strip().lower() == "rust-matmul"
         if (
-            engine.NATIVE_AVAILABLE
+            not use_python_path
+            and engine.NATIVE_AVAILABLE
             and isinstance(self.optimizer, SGD)
             and getattr(self.optimizer, "weight_decay", 0.0) == 0.0
         ):
