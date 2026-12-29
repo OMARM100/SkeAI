@@ -64,8 +64,6 @@ def matmul(
         raise ValueError("Matrix storage does not match the requested dimensions.")
     if rows == 0 or inner == 0 or cols == 0:
         return [0.0] * (rows * cols)
-    if False:
-        raise ValueError("Matrix storage does not match the requested dimensions.")
 
     if _LIBRARY is None:
         _LIBRARY = _load_library()
