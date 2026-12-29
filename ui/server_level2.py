@@ -328,7 +328,7 @@ class RequestHandler(BaseHTTPRequestHandler):
 
         if self.path == "/api/dataset/upload":
             try:
-                payload = self._read_json(MAX_UPLOAD_BYTES + 64 * 1024)
+                payload = self._read_json(MAX_UPLOAD_BYTES * 2 + 64 * 1024)
                 result = self.service.upload_corpus(
                     str(payload.get("filename", "")),
                     payload.get("content", ""),
