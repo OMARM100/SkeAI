@@ -65,7 +65,6 @@ pub struct HybridExecutor {
     gpu_worker: Option<JoinHandle<()>>,
     gpu_device_name: String,
     gpu_min_flops: u64,
-    epoch: Instant,
 }
 
 impl HybridExecutor {
@@ -182,7 +181,6 @@ impl HybridExecutor {
             gpu_worker: Some(gpu_worker),
             gpu_device_name,
             gpu_min_flops,
-            epoch,
         })
     }
 
@@ -285,6 +283,9 @@ mod tests {
             end_offset: Duration::from_millis(12),
         };
         assert!(metrics.end_offset >= metrics.start_offset);
-        assert_eq!(metrics.end_offset - metrics.start_offset, metrics.execution_time);
+        assert_eq!(
+            metrics.end_offset - metrics.start_offset,
+            metrics.execution_time
+        );
     }
 }
