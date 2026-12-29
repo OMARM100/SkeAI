@@ -10,6 +10,13 @@ license = "MIT"
 name = "skeai_core"
 path = "src/lib.rs"
 
+[features]
+default = []
+opencl = ["dep:libloading"]
+
+[dependencies]
+libloading = { version = "0.8", optional = true }
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
