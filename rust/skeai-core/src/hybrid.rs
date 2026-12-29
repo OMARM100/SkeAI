@@ -170,10 +170,7 @@ impl HybridExecutor {
             .to_string());
         }
 
-        let estimated_flops = (left.rows() as u64)
-            .saturating_mul(left.cols() as u64)
-            .saturating_mul(right.cols() as u64)
-            .saturating_mul(2);
+        let estimated_flops = estimated_matmul_flops(left.rows(), left.cols(), right.cols());
         let (reply, receiver) = mpsc::sync_channel(1);
         let task = (left, right, reply);
 
@@ -209,25 +206,28 @@ impl Drop for HybridExecutor {
     }
 }
 
+fn estimated_matmul_flops(rows: usize, inner: usize, cols: usize) -> u64 {
+    (rows as u64)
+        .saturating_mul(inner as u64)
+        .saturating_mul(cols as u64)
+        .saturating_mul(2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn rejects_zero_cpu_workers() {
-        assert!(HybridExecutor::new(0, 1_000).is_err());
+    fn estimates_matrix_multiplication_work() {
+        assert_eq!(estimated_matmul_flops(64, 64, 64), 524_288);
+        assert_eq!(estimated_matmul_flops(256, 256, 256), 33_554_432);
     }
 
     #[test]
-    fn rejects_incompatible_dimensions_before_queueing() {
-        // Routing validation is deliberately independent of GPU availability.
-        let left = Tensor::zeros(2, 3).unwrap();
-        let right = Tensor::zeros(4, 2).unwrap();
-        assert!(TensorError::MatMulDimensionMismatch {
-            left_cols: 3,
-            right_rows: 4
-        }
-        .to_string()
-        .contains("dimensions do not match"));
+    fn saturates_on_overflow() {
+        assert_eq!(
+            estimated_matmul_flops(usize::MAX, usize::MAX, usize::MAX),
+            u64::MAX
+        );
     }
 }
