@@ -1,4 +1,4 @@
-""""Build SkeAI's C++ engine extension on supported host platforms."""
+"""Build SkeAI's C++ engine extension on supported host platforms."""
 from __future__ import annotations
 
 import os
