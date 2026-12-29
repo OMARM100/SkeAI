@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: ["main", "feat/cpp-training-core", "feat/opencl-gpu-backend", "fix/windows-cpp-build-and-validation", "feature/ui-upload-and-train"]
+    branches: ["main", "feat/cpp-training-core", "feat/opencl-gpu-backend", "fix/windows-cpp-build-and-validation", "feature/ui-upload-and-train", "feature/rust-level2-training-platform"]
   pull_request:
     branches: ["main"]
 
@@ -23,8 +23,16 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
       - name: Build C++ engine
         run: python -m tools.build_cpp
+
+      - name: Test and build Rust core
+        run: |
+          cargo test --manifest-path rust/skeai-core/Cargo.toml
+          python -m tools.build_rust
 
       - name: Run tests
         run: python -m unittest discover -s tests -v
