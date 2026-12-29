@@ -28,8 +28,7 @@ const CL_MEM_WRITE_ONLY: ClBitfield = 1 << 1;
 const CL_TRUE: ClUint = 1;
 const CL_PROGRAM_BUILD_LOG: ClUint = 0x1183;
 
-type GetPlatformIds =
-    unsafe extern "system" fn(ClUint, *mut ClPlatformId, *mut ClUint) -> ClInt;
+type GetPlatformIds = unsafe extern "system" fn(ClUint, *mut ClPlatformId, *mut ClUint) -> ClInt;
 type GetDeviceIds = unsafe extern "system" fn(
     ClPlatformId,
     ClDeviceType,
@@ -72,8 +71,7 @@ type GetProgramBuildInfo = unsafe extern "system" fn(
     *mut c_void,
     *mut usize,
 ) -> ClInt;
-type CreateKernel =
-    unsafe extern "system" fn(ClProgram, *const c_char, *mut ClInt) -> ClKernel;
+type CreateKernel = unsafe extern "system" fn(ClProgram, *const c_char, *mut ClInt) -> ClKernel;
 type CreateBuffer =
     unsafe extern "system" fn(ClContext, ClBitfield, usize, *mut c_void, *mut ClInt) -> ClMem;
 type EnqueueWriteBuffer = unsafe extern "system" fn(
@@ -206,11 +204,13 @@ impl OpenClBackend {
             load!("clGetProgramBuildInfo", GetProgramBuildInfo);
         let create_kernel: CreateKernel = load!("clCreateKernel", CreateKernel);
         let create_buffer: CreateBuffer = load!("clCreateBuffer", CreateBuffer);
-        let enqueue_write_buffer: EnqueueWriteBuffer = load!("clEnqueueWriteBuffer", EnqueueWriteBuffer);
+        let enqueue_write_buffer: EnqueueWriteBuffer =
+            load!("clEnqueueWriteBuffer", EnqueueWriteBuffer);
         let set_kernel_arg: SetKernelArg = load!("clSetKernelArg", SetKernelArg);
         let enqueue_nd_range_kernel: EnqueueNdRangeKernel =
             load!("clEnqueueNDRangeKernel", EnqueueNdRangeKernel);
-        let enqueue_read_buffer: EnqueueReadBuffer = load!("clEnqueueReadBuffer", EnqueueReadBuffer);
+        let enqueue_read_buffer: EnqueueReadBuffer =
+            load!("clEnqueueReadBuffer", EnqueueReadBuffer);
         let finish: Finish = load!("clFinish", Finish);
         let release_mem_object: ReleaseMemObject = load!("clReleaseMemObject", ReleaseMemObject);
         let release_kernel: ReleaseKernel = load!("clReleaseKernel", ReleaseKernel);
@@ -230,9 +230,7 @@ impl OpenClBackend {
 
         let mut platforms = vec![ptr::null_mut(); platform_count as usize];
         check(
-            unsafe {
-                get_platform_ids(platform_count, platforms.as_mut_ptr(), ptr::null_mut())
-            },
+            unsafe { get_platform_ids(platform_count, platforms.as_mut_ptr(), ptr::null_mut()) },
             "read OpenCL platforms",
         )?;
 
@@ -286,16 +284,8 @@ impl OpenClBackend {
             .to_owned();
 
         let mut status = 0;
-        let context = unsafe {
-            create_context(
-                ptr::null(),
-                1,
-                &device,
-                None,
-                ptr::null_mut(),
-                &mut status,
-            )
-        };
+        let context =
+            unsafe { create_context(ptr::null(), 1, &device, None, ptr::null_mut(), &mut status) };
         check_handle(status, context, "create OpenCL context")?;
 
         let queue = unsafe { create_command_queue(context, device, 0, &mut status) };
@@ -309,16 +299,8 @@ impl OpenClBackend {
         };
         check_handle(status, program, "create OpenCL program")?;
 
-        let build_status = unsafe {
-            build_program(
-                program,
-                1,
-                &device,
-                ptr::null(),
-                None,
-                ptr::null_mut(),
-            )
-        };
+        let build_status =
+            unsafe { build_program(program, 1, &device, ptr::null(), None, ptr::null_mut()) };
         if build_status != CL_SUCCESS {
             let mut log_size = 0;
             unsafe {
@@ -350,7 +332,9 @@ impl OpenClBackend {
                 release_command_queue(queue);
                 release_context(context);
             }
-            return Err(format!("OpenCL kernel build failed ({build_status}): {log}"));
+            return Err(format!(
+                "OpenCL kernel build failed ({build_status}): {log}"
+            ));
         }
 
         let kernel_name = CString::new("skeai_matmul").unwrap();
