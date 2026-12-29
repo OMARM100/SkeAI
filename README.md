@@ -169,3 +169,26 @@ Level 2 is an engineering-complete small Transformer path. Large-scale data,
 batching, KV-cache inference, mixed precision, and retrieval/web knowledge are
 intentionally separate scaling layers rather than part of the core Level 2
 architecture.
+
+
+## Training data library
+
+The Level 2 local web UI includes a **Training Data** view for uploading and
+cataloguing user-provided files. It accepts multiple files per upload and
+preserves their original bytes. Known extensions are grouped as text, tabular,
+structured, document, image, audio, video, or archive; unknown extensions are
+also retained as `other` rather than rejected.
+
+Start the UI after a Level 2 checkpoint and tokenizer have been created:
+
+    python -m ui.server_level2
+
+Open `http://127.0.0.1:8080`, then select **بيانات التدريب**. Files are stored
+locally under `data/training_uploads/` with a JSON manifest containing their
+names, types, sizes, timestamps, and SHA-256 hashes. The upload limit is 128 MB
+per file and 512 MB per request. Uploaded data is excluded from Git.
+
+Important: this milestone is the upload and dataset-library foundation. It does
+not yet decode images, transcribe audio, extract PDF/Office text, or train the
+Transformer on uploaded multimodal files. Modality-specific parsers and
+training adapters will be added as separate stages after upload validation.
