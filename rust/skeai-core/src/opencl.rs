@@ -564,4 +564,3 @@ where
 fn to_cl_uint(value: usize, label: &str) -> Result<ClUint, String> {
     ClUint::try_from(value).map_err(|_| format!("{label} exceeds OpenCL uint range"))
 }
-
