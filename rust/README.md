@@ -52,11 +52,12 @@ Run the hybrid overlap and correctness example:
     cargo run --release --manifest-path rust/skeai-core/Cargo.toml --features opencl --example hybrid_benchmark
 
 The example submits a small CPU operation and a larger GPU operation before
-waiting for either result. This demonstrates overlapping independent work; it
-is not yet a full training engine, gradient scheduler, shared device-memory
-manager, or proof of simultaneous kernel execution at hardware level. Each
-GPU operation still allocates and transfers its own buffers. Those are later
-optimization stages.
+waiting for either result. It reports queue delay, worker execution time, and
+the measured intersection of the CPU and GPU worker intervals. GPU execution
+time includes allocation and host/device transfers, not only kernel time. A
+single run is not a performance conclusion; repeat it to assess variability.
+This is still not a full training engine, gradient scheduler, or shared
+device-memory manager. Those are the next stages before training larger models.
 
 Python remains responsible for the existing UI, training orchestration,
 datasets, checkpoints, and developer tools. No existing C++ or Python files
