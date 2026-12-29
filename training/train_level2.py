@@ -627,7 +627,8 @@ def main() -> None:
     metadata: dict[str, Any] = {
         "version": 3,
         "model": "level2_transformer",
-        "training_backend": training_backend,\n        "matrix_backend": matrix_backend,
+        "training_backend": training_backend,
+        "matrix_backend": matrix_backend,
         "language_samples": len(language_samples),
         "dialogue_conversations": len(dialogue_conversations),
         "dialogue_validation_conversations": len(validation_dialogues),
