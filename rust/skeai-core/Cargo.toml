@@ -29,3 +29,6 @@ required-features = ["opencl"]
 [[example]]
 name = "hybrid_benchmark"
 required-features = ["opencl"]
+
+[[example]]
+name = "xor_train"
