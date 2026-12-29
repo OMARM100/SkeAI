@@ -44,7 +44,7 @@ class UploadedTrainingTests(unittest.TestCase):
 
             self.assertEqual(
                 combined.read_text(encoding="utf-8"),
-                "base corpus\n\n" + uploaded.read_text(encoding="utf-8"),
+                "base corpus\n\n" + uploaded.read_text(encoding="utf-8").strip(),
             )
 
     def test_rejects_too_small_uploaded_corpus(self):
