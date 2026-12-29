@@ -403,6 +403,11 @@ impl OpenClBackend {
         let inner_dim = to_cl_uint(left.cols(), "inner dimension")?;
         let cols = to_cl_uint(right.cols(), "column count")?;
 
+        let output_len = left
+            .rows()
+            .checked_mul(right.cols())
+            .ok_or_else(|| "output matrix size overflow".to_string())?;
+
         if output_len == 0 || left.cols() == 0 {
             return Tensor::zeros(left.rows(), right.cols())
                 .map_err(|e| format!("construct empty result tensor: {e}"));
@@ -418,10 +423,6 @@ impl OpenClBackend {
             .len()
             .checked_mul(std::mem::size_of::<f64>())
             .ok_or_else(|| "right matrix byte size overflow".to_string())?;
-        let output_len = left
-            .rows()
-            .checked_mul(right.cols())
-            .ok_or_else(|| "output matrix size overflow".to_string())?;
         let output_bytes = output_len
             .checked_mul(std::mem::size_of::<f64>())
             .ok_or_else(|| "output matrix byte size overflow".to_string())?;
