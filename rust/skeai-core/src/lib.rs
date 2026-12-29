@@ -4,6 +4,8 @@
 //! reference matrix multiplication implementation. Python integration and
 //! optimized kernels will be added only after correctness is established.
 
+pub mod mlp;
+
 #[cfg(feature = "opencl")]
 pub mod opencl;
 
