@@ -17,30 +17,28 @@ class UploadedTrainingTests(unittest.TestCase):
             uploaded.write_text("new corpus " * 40, encoding="utf-8")
             combined = root / "combined_training_corpus.txt"
 
-            with (
-                patch.object(train_uploaded.train_level2, "TRAIN_CORPUS", base),
-                patch.object(train_uploaded.train_level2, "main") as train_main,
-                patch.object(
-                    sys,
-                    "argv",
-                    ["train_uploaded", "--corpus", str(uploaded), "--epochs", "3"],
-                ),
-            ):
-                train_uploaded.main()
+            with patch.object(train_uploaded.train_level2, "TRAIN_CORPUS", base):
+                with patch.object(train_uploaded.train_level2, "main") as train_main:
+                    with patch.object(
+                        sys,
+                        "argv",
+                        ["train_uploaded", "--corpus", str(uploaded), "--epochs", "3"],
+                    ):
+                        train_uploaded.main()
+                        self.assertEqual(
+                            train_uploaded.train_level2.TRAIN_CORPUS,
+                            combined,
+                        )
+                        self.assertEqual(
+                            sys.argv,
+                            ["train_level2", "--epochs", "3", "--resume"],
+                        )
+                        train_main.assert_called_once_with()
 
             self.assertEqual(
                 combined.read_text(encoding="utf-8"),
                 "base corpus\n\n" + uploaded.read_text(encoding="utf-8"),
             )
-            self.assertEqual(
-                train_uploaded.train_level2.TRAIN_CORPUS,
-                combined,
-            )
-            self.assertEqual(
-                sys.argv,
-                ["train_level2", "--epochs", "3", "--resume"],
-            )
-            train_main.assert_called_once_with()
 
     def test_rejects_too_small_uploaded_corpus(self):
         with tempfile.TemporaryDirectory() as directory:
