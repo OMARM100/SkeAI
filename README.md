@@ -4,7 +4,7 @@ SkeAI is an experimental artificial intelligence project built from scratch.
 
 ## Current stage
 
-**SkeAI 0.4 — C++ engine foundation**
+**SkeAI 0.4 — C++ engine foundation with an experimental Rust bridge**
 
 The model is intentionally small. This milestone is about building the numerical engine correctly before scaling the model.
 
@@ -18,6 +18,7 @@ The foundation includes:
 - JSON checkpoints and resume training.
 - Training telemetry and repeatable benchmarks.
 - Automated tests through GitHub Actions.
+- An optional Rust `cdylib` bridge for row-major matrix multiplication and Level 2 backend experiments.
 
 ## Build the C++ engine
 
@@ -122,6 +123,35 @@ The same C++ core is intended to grow toward:
           SkeOS
 
 This is a future direction. The current project is still a small learning and engineering system.
+
+## Experimental Rust Level 2 matrix backend
+
+The Rust bridge is an opt-in experiment, not yet a full Rust Transformer trainer.
+It routes the matrix multiplications used by the Python reference forward/backward
+path through the Rust core. Python still orchestrates the model and computes
+autograd; C++ still owns tensor storage and handles softmax and optimizer kernels.
+The existing fused C++ trainer remains the default and is unchanged.
+
+Build and test the Rust bridge:
+
+    python -m tools.build_rust
+    cargo test --manifest-path rust/skeai-core/Cargo.toml
+    python -m unittest tests.test_rust_engine -v
+
+To run Level 2 through Python autograd with Rust matrix multiplication from
+MSYS2 UCRT64 / Git Bash:
+
+    export SKEAI_LEVEL2_BACKEND=rust-matmul
+    python -m training.train_level2 --epochs 1
+
+Unset the variable to return to the default fused C++ training path:
+
+    unset SKEAI_LEVEL2_BACKEND
+
+This path is intended for correctness and end-to-end benchmarking first. The
+current FFI copies matrix data between C++ storage, Python buffers, and Rust,
+so it may be slower than the fused C++ path. Do not assume it is faster; compare
+the measured epoch time and validation loss on the target machine.
 
 ## Philosophy
 
