@@ -25,22 +25,26 @@ pub unsafe extern "C" fn skeai_matmul_f64(
         return -2;
     };
 
-    // Empty matrices have no elements to read or write. Avoid constructing
-    // slices from potentially dangling zero-length pointers.
-    if left_len == 0 || right_len == 0 || output_len == 0 {
+    if output_len == 0 {
         return 0;
     }
-    if left.is_null() || right.is_null() || output.is_null() {
+    if output.is_null() || (left_len > 0 && left.is_null()) || (right_len > 0 && right.is_null()) {
         return -1;
     }
 
     catch_unwind(AssertUnwindSafe(|| {
         // SAFETY: the C ABI caller guarantees buffers of the checked lengths.
+        let output_values = unsafe { slice::from_raw_parts_mut(output, output_len) };
+        output_values.fill(0.0);
+
+        // An empty reduction dimension produces a correctly shaped zero matrix.
+        if left_len == 0 || right_len == 0 {
+            return 0;
+        }
+
+        // SAFETY: non-empty input buffers were checked for null above.
         let left_values = unsafe { slice::from_raw_parts(left, left_len) };
         let right_values = unsafe { slice::from_raw_parts(right, right_len) };
-        let output_values = unsafe { slice::from_raw_parts_mut(output, output_len) };
-
-        output_values.fill(0.0);
 
         // Match the C++ cache-blocked kernel's row-major accumulation order.
         // Keeping k tiles ascending preserves each output cell's summation
