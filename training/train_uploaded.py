@@ -15,6 +15,7 @@ def main() -> None:
     )
     parser.add_argument("--corpus", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--checkpoint", type=Path, default=train_level2.DEFAULT_CHECKPOINT)
     args = parser.parse_args()
 
     corpus = args.corpus.resolve()
@@ -41,6 +42,8 @@ def main() -> None:
         "train_level2",
         "--epochs",
         str(args.epochs),
+        "--checkpoint",
+        str(args.checkpoint.resolve()),
         "--resume",
     ]
     train_level2.main()
