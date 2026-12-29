@@ -29,16 +29,14 @@ def main() -> None:
     if len(extra_text) < 256:
         raise ValueError("Uploaded corpus is too small; provide at least 256 characters.")
 
-    # Keep the original base corpus and add the uploaded material.
     original_corpus = train_level2.TRAIN_CORPUS.read_text(encoding="utf-8")
     combined_path = corpus.with_name("combined_training_corpus.txt")
     combined_path.write_text(
-        original_corpus.rstrip() + "\\n\\n" + extra_text,
+        original_corpus.rstrip() + "\n\n" + extra_text,
         encoding="utf-8",
     )
     train_level2.TRAIN_CORPUS = combined_path
 
-    # Reuse the established Level 2 pipeline and the current checkpoint/tokenizer.
     sys.argv = [
         "train_level2",
         "--epochs",
