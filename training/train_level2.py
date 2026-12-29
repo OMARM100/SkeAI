@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import time
 from pathlib import Path
@@ -504,9 +505,16 @@ def main() -> None:
     print(f"warmup_epochs={args.warmup_epochs}")
     print(f"final_learning_rate_scale={args.final_learning_rate_scale}")
     print(f"patience={args.patience}")
-    print("training_backend=cpp_batch_fused")
-    print("attention_backend=cpp")
-    print("matrix_backend=cpp")
+    selected_backend = os.environ.get("SKEAI_LEVEL2_BACKEND", "").strip().lower()
+    if selected_backend == "rust-matmul":
+        training_backend = "python_autograd_rust_matmul"
+        matrix_backend = "rust"
+    else:
+        training_backend = "cpp_batch_fused"
+        matrix_backend = "cpp"
+    print(f"training_backend={training_backend}")
+    print("attention_backend=python" if selected_backend == "rust-matmul" else "attention_backend=cpp")
+    print(f"matrix_backend={matrix_backend}")
 
     for epoch in range(1, args.epochs + 1):
         epoch_learning_rate = scheduled_learning_rate(
@@ -619,7 +627,7 @@ def main() -> None:
     metadata: dict[str, Any] = {
         "version": 3,
         "model": "level2_transformer",
-        "training_backend": "cpp_batch_fused",
+        "training_backend": training_backend,\n        "matrix_backend": matrix_backend,
         "language_samples": len(language_samples),
         "dialogue_conversations": len(dialogue_conversations),
         "dialogue_validation_conversations": len(validation_dialogues),
