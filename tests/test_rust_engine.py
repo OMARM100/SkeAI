@@ -75,9 +75,10 @@ class RustEngineTests(unittest.TestCase):
                 os.environ.pop("SKEAI_MATMUL_BACKEND", None)
             else:
                 os.environ["SKEAI_MATMUL_BACKEND"] = previous
-        for actual_row, expected_row in zip(actual, expected):
-            for actual_value, expected_value in zip(actual_row, expected_row):
-                self.assertAlmostEqual(actual_value, expected_value, places=12)
+        actual_flat = [value for row in actual for value in row]
+        self.assertEqual(len(actual_flat), len(expected))
+        for actual_value, expected_value in zip(actual_flat, expected):
+            self.assertAlmostEqual(actual_value, expected_value, places=12)
 
 
 if __name__ == "__main__":
