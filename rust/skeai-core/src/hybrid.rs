@@ -6,7 +6,7 @@
 
 use crate::opencl::OpenClBackend;
 use crate::{Tensor, TensorError};
-use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
+use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -181,8 +181,13 @@ impl HybridExecutor {
                 .ok_or_else(|| "GPU worker is unavailable".to_string())?
                 .try_send(task)
                 .map_err(|error| match error {
-                    mpsc::TrySendError::Full(_) => "GPU queue is full; wait for a completion before submitting more work".to_string(),
-                    mpsc::TrySendError::Disconnected(_) => "GPU worker queue is closed".to_string(),
+                    mpsc::TrySendError::Full(_) => {
+                        "GPU queue is full; wait for a completion before submitting more work"
+                            .to_string()
+                    },
+                    mpsc::TrySendError::Disconnected(_) => {
+                        "GPU worker queue is closed".to_string()
+                    },
                 })?;
         } else {
             self.cpu_sender
@@ -190,8 +195,13 @@ impl HybridExecutor {
                 .ok_or_else(|| "CPU worker queue is closed".to_string())?
                 .try_send(task)
                 .map_err(|error| match error {
-                    mpsc::TrySendError::Full(_) => "CPU queue is full; wait for a completion before submitting more work".to_string(),
-                    mpsc::TrySendError::Disconnected(_) => "CPU worker queue is closed".to_string(),
+                    mpsc::TrySendError::Full(_) => {
+                        "CPU queue is full; wait for a completion before submitting more work"
+                            .to_string()
+                    },
+                    mpsc::TrySendError::Disconnected(_) => {
+                        "CPU worker queue is closed".to_string()
+                    },
                 })?;
         }
 
