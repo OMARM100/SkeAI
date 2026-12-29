@@ -12,6 +12,28 @@
       <div><h1>SkeAI</h1><p id="status">جاري تحميل النموذج...</p></div>
       <span class="status-dot" aria-hidden="true"></span>
     </header>
+
+    <section class="training-panel" aria-labelledby="training-title">
+      <div class="training-heading">
+        <div>
+          <h2 id="training-title">تدريب النموذج</h2>
+          <p>ارفع ملف نصي UTF-8 لإضافة بيانات جديدة، ثم ابدأ التدريب.</p>
+        </div>
+        <span id="training-state" class="training-state">جاهز</span>
+      </div>
+      <div class="training-controls">
+        <input id="dataset-file" type="file" accept=".txt,text/plain">
+        <button id="upload-dataset" type="button" class="secondary-button">رفع البيانات</button>
+        <label class="epoch-control" for="training-epochs">
+          عدد الدورات
+          <input id="training-epochs" type="number" min="1" max="20" value="2">
+        </label>
+        <button id="start-training" type="button" disabled>بدء التدريب</button>
+      </div>
+      <p id="dataset-info" class="training-info">لم يتم رفع ملف بعد.</p>
+      <pre id="training-log" class="training-log" hidden></pre>
+    </section>
+
     <section id="messages" class="messages" aria-live="polite">
       <div class="message assistant">
         <div class="label">SkeAI</div>
