@@ -1,10 +1,6 @@
 //! SkeAI native numerical core.
-//!
-//! The first milestone provides a safe contiguous f64 tensor buffer and a
-//! reference matrix multiplication implementation. Python integration and
-//! optimized kernels will be added only after correctness is established.
-
 pub mod mlp;
+pub mod ffi;
 
 #[cfg(feature = "opencl")]
 pub mod opencl;
@@ -27,24 +23,14 @@ impl Display for TensorError {
         match self {
             Self::ShapeOverflow => write!(f, "tensor shape size overflow"),
             Self::DataLengthMismatch { expected, actual } => {
-                write!(
-                    f,
-                    "tensor data length mismatch: expected {expected}, got {actual}"
-                )
+                write!(f, "tensor data length mismatch: expected {expected}, got {actual}")
             }
-            Self::MatMulDimensionMismatch {
-                left_cols,
-                right_rows,
-            } => {
-                write!(
-                    f,
-                    "matrix dimensions do not match: left columns {left_cols}, right rows {right_rows}"
-                )
+            Self::MatMulDimensionMismatch { left_cols, right_rows } => {
+                write!(f, "matrix dimensions do not match: left columns {left_cols}, right rows {right_rows}")
             }
         }
     }
 }
-
 impl Error for TensorError {}
 
 #[derive(Debug, Clone, PartialEq)]
@@ -58,38 +44,20 @@ impl Tensor {
     pub fn from_vec(rows: usize, cols: usize, data: Vec<f64>) -> Result<Self, TensorError> {
         let expected = rows.checked_mul(cols).ok_or(TensorError::ShapeOverflow)?;
         if data.len() != expected {
-            return Err(TensorError::DataLengthMismatch {
-                expected,
-                actual: data.len(),
-            });
+            return Err(TensorError::DataLengthMismatch { expected, actual: data.len() });
         }
         Ok(Self { data, rows, cols })
     }
 
     pub fn zeros(rows: usize, cols: usize) -> Result<Self, TensorError> {
         let size = rows.checked_mul(cols).ok_or(TensorError::ShapeOverflow)?;
-        Ok(Self {
-            data: vec![0.0; size],
-            rows,
-            cols,
-        })
+        Ok(Self { data: vec![0.0; size], rows, cols })
     }
 
-    pub fn rows(&self) -> usize {
-        self.rows
-    }
-
-    pub fn cols(&self) -> usize {
-        self.cols
-    }
-
-    pub fn as_slice(&self) -> &[f64] {
-        &self.data
-    }
-
-    pub fn as_mut_slice(&mut self) -> &mut [f64] {
-        &mut self.data
-    }
+    pub fn rows(&self) -> usize { self.rows }
+    pub fn cols(&self) -> usize { self.cols }
+    pub fn as_slice(&self) -> &[f64] { &self.data }
+    pub fn as_mut_slice(&mut self) -> &mut [f64] { &mut self.data }
 
     pub fn matmul(&self, rhs: &Self) -> Result<Self, TensorError> {
         if self.cols != rhs.rows {
@@ -98,7 +66,6 @@ impl Tensor {
                 right_rows: rhs.rows,
             });
         }
-
         let mut output = Self::zeros(self.rows, rhs.cols)?;
         for row in 0..self.rows {
             for inner in 0..self.cols {
@@ -127,13 +94,8 @@ mod tests {
 
     #[test]
     fn rejects_wrong_storage_length() {
-        assert_eq!(
-            Tensor::from_vec(2, 2, vec![1.0, 2.0, 3.0]).unwrap_err(),
-            TensorError::DataLengthMismatch {
-                expected: 4,
-                actual: 3
-            }
-        );
+        assert_eq!(Tensor::from_vec(2, 2, vec![1.0, 2.0, 3.0]).unwrap_err(),
+            TensorError::DataLengthMismatch { expected: 4, actual: 3 });
     }
 
     #[test]
@@ -149,12 +111,7 @@ mod tests {
     fn rejects_incompatible_matrix_dimensions() {
         let left = Tensor::zeros(2, 3).unwrap();
         let right = Tensor::zeros(4, 2).unwrap();
-        assert_eq!(
-            left.matmul(&right).unwrap_err(),
-            TensorError::MatMulDimensionMismatch {
-                left_cols: 3,
-                right_rows: 4
-            }
-        );
+        assert_eq!(left.matmul(&right).unwrap_err(),
+            TensorError::MatMulDimensionMismatch { left_cols: 3, right_rows: 4 });
     }
 }
