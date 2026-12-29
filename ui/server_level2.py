@@ -51,7 +51,7 @@ class SkeAILevel2Service:
         self.memory_path = memory_path
         self.lock = threading.RLock()
         self.training_state_lock = threading.Lock()
-        self.uploaded_name: str | None = None
+        self.uploaded_name: str | None = UPLOADED_CORPUS.name if UPLOADED_CORPUS.is_file() else None
         self.training_state: dict[str, Any] = {
             "running": False,
             "finished": False,
