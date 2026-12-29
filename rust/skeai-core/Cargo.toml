@@ -21,3 +21,7 @@ libloading = { version = "0.8", optional = true }
 lto = "thin"
 codegen-units = 1
 panic = "abort"
+
+[[example]]
+name = "opencl_benchmark"
+required-features = ["opencl"]
