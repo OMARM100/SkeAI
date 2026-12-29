@@ -1,8 +1,8 @@
 use skeai_core::{
-    hybrid::{ExecutionDevice, HybridExecutor},
+    hybrid::{ExecutionDevice, HybridExecutor, MatmulOutput},
     Tensor,
 };
-use std::time::Instant;
+use std::time::Duration;
 
 fn square_matrix(n: usize, seed: usize) -> Result<Tensor, Box<dyn std::error::Error>> {
     let data = (0..n * n)
@@ -11,9 +11,27 @@ fn square_matrix(n: usize, seed: usize) -> Result<Tensor, Box<dyn std::error::Er
     Ok(Tensor::from_vec(n, n, data)?)
 }
 
+fn max_error(
+    left: &Tensor,
+    right: &Tensor,
+    actual: &Tensor,
+) -> Result<f64, Box<dyn std::error::Error>> {
+    Ok(left
+        .matmul(right)?
+        .as_slice()
+        .iter()
+        .zip(actual.as_slice())
+        .map(|(expected, found)| (expected - found).abs())
+        .fold(0.0_f64, f64::max))
+}
+
+fn overlap(a: &MatmulOutput, b: &MatmulOutput) -> Duration {
+    let start = a.metrics.start_offset.max(b.metrics.start_offset);
+    let end = a.metrics.end_offset.min(b.metrics.end_offset);
+    end.saturating_sub(start)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 3 CPU workers leave one logical thread available on a 4-thread CPU.
-    // The threshold is a starting benchmark value, not a universal optimum.
     let executor = HybridExecutor::new(3, 20_000_000)?;
     println!("OpenCL device: {}", executor.gpu_device_name());
     println!(
@@ -26,50 +44,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let large_left = square_matrix(256, 3)?;
     let large_right = square_matrix(256, 11)?;
 
-    let start = Instant::now();
+    // Submit both independent operations before waiting on either worker lane.
+    let cpu_job = executor.submit_matmul(small_left.clone(), small_right.clone())?;
+    let gpu_job = executor.submit_matmul(large_left.clone(), large_right.clone())?;
 
-    // Both independent operations are queued before either result is awaited.
-    // CPU and GPU worker lanes can therefore execute at the same time.
-    let small_job = executor.submit_matmul(small_left.clone(), small_right.clone())?;
-    let large_job = executor.submit_matmul(large_left.clone(), large_right.clone())?;
+    let cpu = cpu_job.wait()?;
+    let gpu = gpu_job.wait()?;
 
-    let small = small_job.wait()?;
-    let large = large_job.wait()?;
-    let elapsed = start.elapsed();
-
-    let small_error = small_left
-        .matmul(&small_right)?
-        .as_slice()
-        .iter()
-        .zip(small.tensor.as_slice())
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0_f64, f64::max);
-    let large_error = large_left
-        .matmul(&large_right)?
-        .as_slice()
-        .iter()
-        .zip(large.tensor.as_slice())
-        .map(|(a, b)| (a - b).abs())
-        .fold(0.0_f64, f64::max);
+    let cpu_error = max_error(&small_left, &small_right, &cpu.tensor)?;
+    let gpu_error = max_error(&large_left, &large_right, &gpu.tensor)?;
+    let overlap_time = overlap(&cpu, &gpu);
 
     println!(
-        "192x192 -> {:?}, max error {:.3e}",
-        small.device, small_error
+        "192x192 -> {:?}: queue {:.3} ms, work {:.3} ms, error {:.3e}",
+        cpu.device,
+        cpu.metrics.queue_wait.as_secs_f64() * 1000.0,
+        cpu.metrics.execution_time.as_secs_f64() * 1000.0,
+        cpu_error
     );
     println!(
-        "256x256 -> {:?}, max error {:.3e}",
-        large.device, large_error
+        "256x256 -> {:?}: queue {:.3} ms, work {:.3} ms, error {:.3e}",
+        gpu.device,
+        gpu.metrics.queue_wait.as_secs_f64() * 1000.0,
+        gpu.metrics.execution_time.as_secs_f64() * 1000.0,
+        gpu_error
     );
     println!(
-        "Both jobs submitted before waiting; wall time: {:.3} ms",
-        elapsed.as_secs_f64() * 1000.0
+        "Measured CPU/GPU worker overlap: {:.3} ms",
+        overlap_time.as_secs_f64() * 1000.0
     );
 
-    if small.device != ExecutionDevice::Cpu || large.device != ExecutionDevice::Gpu {
+    if cpu.device != ExecutionDevice::Cpu || gpu.device != ExecutionDevice::Gpu {
         return Err("hybrid routing did not select the expected devices".into());
     }
-    if small_error > 1e-8 || large_error > 1e-8 {
+    if cpu_error > 1e-8 || gpu_error > 1e-8 {
         return Err("hybrid result failed the CPU correctness check".into());
+    }
+    if overlap_time.is_zero() {
+        println!("No overlap observed in this run; repeat the benchmark before drawing conclusions.");
     }
 
     Ok(())
