@@ -19,10 +19,19 @@ impl Display for TensorError {
         match self {
             Self::ShapeOverflow => write!(f, "tensor shape size overflow"),
             Self::DataLengthMismatch { expected, actual } => {
-                write!(f, "tensor data length mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "tensor data length mismatch: expected {expected}, got {actual}"
+                )
             }
-            Self::MatMulDimensionMismatch { left_cols, right_rows } => {
-                write!(f, "matrix dimensions do not match: left columns {left_cols}, right rows {right_rows}")
+            Self::MatMulDimensionMismatch {
+                left_cols,
+                right_rows,
+            } => {
+                write!(
+                    f,
+                    "matrix dimensions do not match: left columns {left_cols}, right rows {right_rows}"
+                )
             }
         }
     }
@@ -41,20 +50,38 @@ impl Tensor {
     pub fn from_vec(rows: usize, cols: usize, data: Vec<f64>) -> Result<Self, TensorError> {
         let expected = rows.checked_mul(cols).ok_or(TensorError::ShapeOverflow)?;
         if data.len() != expected {
-            return Err(TensorError::DataLengthMismatch { expected, actual: data.len() });
+            return Err(TensorError::DataLengthMismatch {
+                expected,
+                actual: data.len(),
+            });
         }
         Ok(Self { data, rows, cols })
     }
 
     pub fn zeros(rows: usize, cols: usize) -> Result<Self, TensorError> {
         let size = rows.checked_mul(cols).ok_or(TensorError::ShapeOverflow)?;
-        Ok(Self { data: vec![0.0; size], rows, cols })
+        Ok(Self {
+            data: vec![0.0; size],
+            rows,
+            cols,
+        })
     }
 
-    pub fn rows(&self) -> usize { self.rows }
-    pub fn cols(&self) -> usize { self.cols }
-    pub fn as_slice(&self) -> &[f64] { &self.data }
-    pub fn as_mut_slice(&mut self) -> &mut [f64] { &mut self.data }
+    pub fn rows(&self) -> usize {
+        self.rows
+    }
+
+    pub fn cols(&self) -> usize {
+        self.cols
+    }
+
+    pub fn as_slice(&self) -> &[f64] {
+        &self.data
+    }
+
+    pub fn as_mut_slice(&mut self) -> &mut [f64] {
+        &mut self.data
+    }
 
     pub fn matmul(&self, rhs: &Self) -> Result<Self, TensorError> {
         if self.cols != rhs.rows {
@@ -94,7 +121,10 @@ mod tests {
     fn rejects_wrong_storage_length() {
         assert_eq!(
             Tensor::from_vec(2, 2, vec![1.0, 2.0, 3.0]).unwrap_err(),
-            TensorError::DataLengthMismatch { expected: 4, actual: 3 }
+            TensorError::DataLengthMismatch {
+                expected: 4,
+                actual: 3
+            }
         );
     }
 
@@ -113,7 +143,10 @@ mod tests {
         let right = Tensor::zeros(4, 2).unwrap();
         assert_eq!(
             left.matmul(&right).unwrap_err(),
-            TensorError::MatMulDimensionMismatch { left_cols: 3, right_rows: 4 }
+            TensorError::MatMulDimensionMismatch {
+                left_cols: 3,
+                right_rows: 4
+            }
         );
     }
 }
